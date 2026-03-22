@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EmbedPlayer</title>
+  <meta name="theme-color" content="#0a0a0f" />
+  <link rel="manifest" href="#" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #13131a;
+      --border: #2a2a3a;
+      --accent: #ff5f2e;
+      --accent2: #7b5ea7;
+      --text: #e8e8f0;
+      --muted: #6a6a80;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* noise overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.4;
+    }
+
+    header {
+      position: relative;
+      z-index: 10;
+      padding: 1.2rem 2rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(10,10,15,0.9);
+      backdrop-filter: blur(10px);
+    }
+
+    .logo {
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .logo span {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+
+    .status {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 2rem;
+      gap: 1.5rem;
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* player area */
+    #player-wrap {
+      width: 100%;
+      aspect-ratio: 16/9;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #player-wrap iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+
+    .empty-state {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.8rem;
+    }
+
+    .empty-icon {
+      font-size: 3rem;
+      opacity: 0.2;
+    }
+
+    .empty-state p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-family: 'Space Mono', monospace;
+    }
+
+    /* input section */
+    .input-section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+
+    label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      font-size: 0.78rem;
+      padding: 0.9rem 1rem;
+      resize: vertical;
+      min-height: 90px;
+      outline: none;
+      transition: border-color 0.2s;
+      line-height: 1.6;
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea::placeholder {
+      color: var(--muted);
+      opacity: 0.6;
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.8rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 0.7rem 1.4rem;
+      border-radius: 3px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: #ff7a52;
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent2);
+      color: var(--text);
+    }
+
+    /* presets */
+    .presets-section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+
+    .presets-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .presets-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .preset-chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 0.4rem 0.8rem;
+      font-size: 0.75rem;
+      font-family: 'Space Mono', monospace;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .preset-chip:hover {
+      border-color: var(--accent2);
+      color: var(--text);
+    }
+
+    .preset-chip .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .error-msg {
+      color: #ff5f5f;
+      font-size: 0.78rem;
+      font-family: 'Space Mono', monospace;
+      display: none;
+    }
+
+    /* fullscreen btn */
+    .fullscreen-btn {
+      position: absolute;
+      top: 0.7rem;
+      right: 0.7rem;
+      background: rgba(0,0,0,0.6);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.4rem 0.6rem;
+      font-size: 0.7rem;
+      z-index: 5;
+      display: none;
+    }
+
+    .fullscreen-btn:hover {
+      color: var(--text);
+    }
+
+    #player-wrap:not(:empty) .fullscreen-btn { display: block; }
+
+    @media (max-width: 600px) {
+      main { padding: 1rem; }
+      header { padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span></span>
+    EmbedPlayer
+  </div>
+  <div class="status" id="status-text">no embed loaded</div>
+</header>
+
+<main>
+  <div id="player-wrap">
+    <div class="empty-state" id="empty-state">
+      <div class="empty-icon">▶</div>
+      <p>paste an embed code below<br>and hit play</p>
+    </div>
+    <button class="fullscreen-btn btn-secondary" onclick="goFullscreen()">⛶ fullscreen</button>
+  </div>
+
+  <div class="input-section">
+    <label>embed code or iframe url</label>
+    <textarea id="embed-input" placeholder='<iframe src="https://..." ...></iframe>&#10;&#10;or just paste a URL directly'></textarea>
+    <div class="error-msg" id="error-msg">couldn't parse that — try pasting the full iframe code or a direct URL</div>
+    <div class="actions">
+      <button class="btn-primary" onclick="loadEmbed()">▶ play</button>
+      <button class="btn-secondary" onclick="clearPlayer()">✕ clear</button>
+    </div>
+  </div>
+
+  <div class="presets-section" id="presets-section">
+    <div class="presets-label">saved presets</div>
+    <div class="presets-list" id="presets-list">
+      <div style="color:var(--muted);font-size:0.75rem;font-family:'Space Mono',monospace">no presets yet — load an embed and save it</div>
+    </div>
+    <div class="actions" style="margin-top:0.2rem">
+      <button class="btn-secondary" onclick="savePreset()">+ save current as preset</button>
+    </div>
+  </div>
+</main>
+
+<script>
+  const STORAGE_KEY = 'embedplayer_presets';
+
+  let presets = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+  function extractSrc(input) {
+    input = input.trim();
+    // if it's a plain URL
+    if (input.startsWith('http://') || input.startsWith('https://')) {
+      return input;
+    }
+    // parse iframe src
+    const match = input.match(/src=["']([^"']+)["']/i);
+    if (match) return match[1];
+    return null;
+  }
+
+  function loadEmbed(srcOverride) {
+    const input = srcOverride || document.getElementById('embed-input').value;
+    const err = document.getElementById('error-msg');
+    err.style.display = 'none';
+
+    const src = extractSrc(input);
+    if (!src) {
+      err.style.display = 'block';
+      return;
+    }
+
+    const wrap = document.getElementById('player-wrap');
+    const empty = document.getElementById('empty-state');
+    empty.style.display = 'none';
+
+    // remove old iframe
+    const old = wrap.querySelector('iframe');
+    if (old) old.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.src = src;
+    iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+    iframe.allowFullscreen = true;
+    iframe.style.cssText = 'width:100%;height:100%;border:none;display:block;';
+    wrap.appendChild(iframe);
+
+    document.getElementById('status-text').textContent = '● live';
+    document.getElementById('embed-input').value = input;
+  }
+
+  function clearPlayer() {
+    const wrap = document.getElementById('player-wrap');
+    const old = wrap.querySelector('iframe');
+    if (old) old.remove();
+    document.getElementById('empty-state').style.display = 'flex';
+    document.getElementById('status-text').textContent = 'no embed loaded';
+    document.getElementById('embed-input').value = '';
+  }
+
+  function goFullscreen() {
+    const wrap = document.getElementById('player-wrap');
+    if (wrap.requestFullscreen) wrap.requestFullscreen();
+    else if (wrap.webkitRequestFullscreen) wrap.webkitRequestFullscreen();
+  }
+
+  function savePreset() {
+    const input = document.getElementById('embed-input').value.trim();
+    if (!input) return;
+    const name = prompt('name for this preset?');
+    if (!name) return;
+    presets.push({ name, embed: input });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(presets));
+    renderPresets();
+  }
+
+  function renderPresets() {
+    const list = document.getElementById('presets-list');
+    if (presets.length === 0) {
+      list.innerHTML = '<div style="color:var(--muted);font-size:0.75rem;font-family:\'Space Mono\',monospace">no presets yet — load an embed and save it</div>';
+      return;
+    }
+    list.innerHTML = presets.map((p, i) => `
+      <div class="preset-chip" onclick="loadPreset(${i})">
+        <span class="dot"></span>${p.name}
+        <span onclick="deletePreset(event,${i})" style="margin-left:0.3rem;opacity:0.5;font-size:0.65rem">✕</span>
+      </div>
+    `).join('');
+  }
+
+  function loadPreset(i) {
+    loadEmbed(presets[i].embed);
+  }
+
+  function deletePreset(e, i) {
+    e.stopPropagation();
+    presets.splice(i, 1);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(presets));
+    renderPresets();
+  }
+
+  // PWA manifest inline
+  const manifest = {
+    name: "EmbedPlayer",
+    short_name: "EmbedPlayer",
+    start_url: ".",
+    display: "standalone",
+    background_color: "#0a0a0f",
+    theme_color: "#0a0a0f",
+    icons: []
+  };
+  const blob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+  document.querySelector('link[rel="manifest"]').href = URL.createObjectURL(blob);
+
+  renderPresets();
+</script>
+</body>
+</html>
